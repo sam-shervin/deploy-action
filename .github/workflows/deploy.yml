@@ -90,6 +90,11 @@ jobs:
           manifest = json.loads(run(*compose, "config", "--format", "json"))
           exposed = {}
           for name, spec in manifest["services"].items():
+              # A read-only folder that is not in the repository would only ever be empty on the host.
+              for mount in list(spec.get("volumes", [])):
+                  if mount["type"] == "bind" and mount.get("read_only") and not os.path.exists(mount["source"]):
+                      spec["volumes"].remove(mount)
+                      print(f"Skipping {name}:{mount['target']}: that read-only folder is not in the repository.")
               image = spec["image"]
               if name not in built:
                   subprocess.check_call(["docker", "pull", "--quiet", image])
